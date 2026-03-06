@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ORB Adaptive Trader v3</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+:root {
+  --bg:#0a0c0f; --surface:#111318; --surface2:#181c23; --border:#1e2330;
+  --accent:#00e5a0; --accent2:#0088ff; --purple:#a374ff;
+  --danger:#ff4060; --warn:#ffb020; --text:#c8d0e0;
+  --text-dim:#5a6478; --text-bright:#eef2ff; --green:#00c97a; --red:#ff3d5a;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:13px;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:9999;}
+
+/* ── HEADER ── */
+header{display:flex;align-items:center;justify-content:space-between;padding:13px 24px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:100;}
+.logo{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:var(--accent);letter-spacing:.08em;display:flex;align-items:center;gap:10px;}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite;}
+.logo-tag{font-size:9px;color:var(--purple);border:1px solid rgba(163,116,255,.3);padding:2px 6px;border-radius:2px;letter-spacing:.06em;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,229,160,.4);}50%{box-shadow:0 0 0 6px rgba(0,229,160,0);}}
+.status-bar{display:flex;align-items:center;gap:12px;}
+.status-pill{font-family:'IBM Plex Mono',monospace;font-size:11px;padding:3px 9px;border-radius:3px;font-weight:500;letter-spacing:.05em;}
+.pill-paper{background:rgba(0,136,255,.12);color:var(--accent2);border:1px solid rgba(0,136,255,.25);}
+.pill-live{background:rgba(0,229,160,.1);color:var(--accent);border:1px solid rgba(0,229,160,.25);}
+.pill-closed{background:rgba(255,64,96,.1);color:var(--danger);border:1px solid rgba(255,64,96,.25);}
+.pill-warn{background:rgba(255,176,32,.1);color:var(--warn);border:1px solid rgba(255,176,32,.25);}
+.pill-learn{background:rgba(163,116,255,.1);color:var(--purple);border:1px solid rgba(163,116,255,.25);}
+.mtime{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-dim);}
+
+/* ── SETUP ── */
+.setup-panel{max-width:740px;margin:44px auto;padding:0 20px;}
+.setup-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:30px;}
+.setup-title{font-family:'IBM Plex Mono',monospace;font-size:17px;color:var(--text-bright);margin-bottom:5px;font-weight:600;}
+.setup-sub{color:var(--text-dim);font-size:12px;margin-bottom:24px;line-height:1.7;}
+.setup-sub a{color:var(--accent2);text-decoration:none;}
+.sdiv{display:flex;align-items:center;gap:12px;margin:20px 0 16px;}
+.sdiv span{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;}
+.sdiv::before,.sdiv::after{content:'';flex:1;height:1px;background:var(--border);}
+.fg{margin-bottom:14px;}
+.fl{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;display:block;}
+.fh{font-size:11px;color:var(--text-dim);margin-top:4px;}
+.fi{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text-bright);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:9px 13px;border-radius:4px;outline:none;transition:border-color .2s;}
+.fi:focus{border-color:var(--accent);}
+.fr2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.fr3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+
+/* learning card on setup */
+.learn-card{padding:16px;background:rgba(163,116,255,.04);border:1px solid rgba(163,116,255,.15);border-radius:4px;margin-bottom:16px;}
+.learn-card-title{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--purple);letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+.learn-card-body{font-size:11px;color:var(--text-dim);line-height:1.7;}
+.learn-stat-row{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap;}
+.learn-stat{text-align:center;}
+.learn-stat-val{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;color:var(--purple);}
+.learn-stat-lbl{font-size:10px;color:var(--text-dim);margin-top:2px;}
+
+.btn-primary{width:100%;padding:12px;background:var(--accent);color:#000;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:.06em;border:none;border-radius:4px;cursor:pointer;margin-top:6px;transition:opacity .2s,transform .1s;}
+.btn-primary:hover{opacity:.88;}
+.btn-primary:active{transform:scale(.99);}
+.disclaimer{margin-top:18px;padding:12px;background:rgba(255,176,32,.06);border:1px solid rgba(255,176,32,.15);border-radius:4px;color:var(--warn);font-size:11px;line-height:1.7;}
+
+/* ── SCREENER MODAL ── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;}
+.overlay.on{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:8px;width:580px;max-width:95vw;padding:26px;animation:fadeUp .25s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+.modal-title{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:var(--text-bright);margin-bottom:4px;}
+.modal-sub{font-size:11px;color:var(--text-dim);margin-bottom:16px;line-height:1.6;}
+.prog-bar{height:3px;background:var(--border);border-radius:2px;margin-bottom:14px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s ease;}
+.screen-status{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-dim);margin-bottom:12px;min-height:16px;}
+.screen-list{max-height:220px;overflow-y:auto;}
+.sr-item{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--border);animation:slideIn .2s ease;}
+@keyframes slideIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:translateX(0);}}
+.sr-item:last-child{border-bottom:none;}
+.sr-sym{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--text-bright);font-size:13px;width:55px;}
+.sr-tags{display:flex;gap:5px;flex-wrap:wrap;}
+.sr-tag{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:2px 7px;border-radius:2px;}
+.t-gpos{background:rgba(0,201,122,.12);color:var(--green);border:1px solid rgba(0,201,122,.2);}
+.t-gneg{background:rgba(255,61,90,.1);color:var(--red);border:1px solid rgba(255,61,90,.2);}
+.t-vol{background:rgba(0,136,255,.1);color:var(--accent2);border:1px solid rgba(0,136,255,.2);}
+.t-pass{background:rgba(0,229,160,.1);color:var(--accent);border:1px solid rgba(0,229,160,.2);}
+.t-fail{background:rgba(90,100,120,.15);color:var(--text-dim);border:1px solid var(--border);opacity:.5;}
+.t-boost{background:rgba(163,116,255,.12);color:var(--purple);border:1px solid rgba(163,116,255,.25);}
+.screen-empty{text-align:center;padding:28px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-dim);}
+.modal-footer{display:flex;gap:10px;margin-top:16px;}
+.btn-accept{flex:1;padding:10px;background:var(--accent);color:#000;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;border:none;border-radius:4px;cursor:pointer;}
+.btn-accept:disabled{opacity:.35;cursor:not-allowed;}
+.btn-cancel{padding:10px 14px;background:var(--surface2);color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:12px;border:1px solid var(--border);border-radius:4px;cursor:pointer;}
+
+/* ── DASHBOARD ── */
+.dashboard{display:none;}
+.top-metrics{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--border);}
+.metric{padding:14px 16px;border-right:1px solid var(--border);}
+.metric:last-child{border-right:none;}
+.metric-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;}
+.metric-value{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;color:var(--text-bright);letter-spacing:-.02em;}
+.metric-value.pos{color:var(--green);}
+.metric-value.neg{color:var(--red);}
+.metric-value.pur{color:var(--purple);}
+.metric-sub{font-size:10px;color:var(--text-dim);margin-top:2px;}
+
+.main-grid{display:grid;grid-template-columns:1fr 1fr 300px;height:calc(100vh - 108px);}
+.col{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.col:last-child{border-right:none;}
+.ph{padding:10px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface);flex-shrink:0;}
+.pt{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--text-bright);letter-spacing:.07em;text-transform:uppercase;}
+.pb{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:2px 7px;border-radius:2px;background:var(--surface2);color:var(--text-dim);border:1px solid var(--border);}
+.pb-a{background:rgba(0,229,160,.08);color:var(--accent);border-color:rgba(0,229,160,.2);}
+.pb-p{background:rgba(163,116,255,.08);color:var(--purple);border-color:rgba(163,116,255,.2);}
+
+.phase-bar{padding:8px 16px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.phase-lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-dim);white-space:nowrap;}
+.phase-val{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--warn);font-weight:600;white-space:nowrap;}
+.phase-prog{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.phase-fill{height:100%;background:var(--warn);border-radius:2px;transition:width 1s linear;}
+
+/* Watchlist */
+.wtbl{flex:1;overflow-y:auto;}
+.th{display:grid;grid-template-columns:65px 75px 60px 60px 75px 75px 82px;padding:7px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:10;}
+.thc{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:.07em;text-transform:uppercase;}
+.tr{display:grid;grid-template-columns:65px 75px 60px 60px 75px 75px 82px;padding:8px 16px;border-bottom:1px solid rgba(30,35,48,.5);align-items:center;transition:background .15s;}
+.tr:hover{background:var(--surface2);}
+.tr.sl{border-left:3px solid var(--green);}
+.tr.ss{border-left:3px solid var(--red);}
+.tr.sn{border-left:3px solid transparent;}
+.sym{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--text-bright);font-size:12px;}
+.px{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-bright);}
+.chg{font-family:'IBM Plex Mono',monospace;font-size:11px;}
+.chg.pos{color:var(--green);}
+.chg.neg{color:var(--red);}
+.rv{font-family:'IBM Plex Mono',monospace;font-size:11px;}
+.rv.hot{color:var(--accent2);}
+.sb{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:2px 7px;border-radius:2px;display:inline-block;letter-spacing:.04em;}
+.si-l{background:rgba(0,201,122,.12);color:var(--green);border:1px solid rgba(0,201,122,.25);}
+.si-s{background:rgba(255,61,90,.1);color:var(--red);border:1px solid rgba(255,61,90,.2);}
+.si-w{background:rgba(90,100,120,.15);color:var(--text-dim);border:1px solid var(--border);}
+.si-o{background:rgba(255,176,32,.1);color:var(--warn);border:1px solid rgba(255,176,32,.2);}
+
+/* Positions */
+.pos-list{flex:1;overflow-y:auto;}
+.pos-empty{padding:36px 16px;text-align:center;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.8;}
+.pos-card{padding:13px 16px;border-bottom:1px solid var(--border);animation:slideIn .3s ease;}
+.pos-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+.pos-sym{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--text-bright);font-size:13px;}
+.pos-side{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:2px 7px;border-radius:2px;}
+.psl{background:rgba(0,201,122,.12);color:var(--green);border:1px solid rgba(0,201,122,.25);}
+.pss{background:rgba(255,61,90,.1);color:var(--red);border:1px solid rgba(255,61,90,.2);}
+.pos-dets{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px;}
+.pdl{font-size:10px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;}
+.pdv{font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--text);margin-top:1px;}
+.pnl-row{display:flex;justify-content:space-between;align-items:center;}
+.pnl-val{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;}
+.pnl-lbl{font-size:10px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;}
+
+/* Learning panel */
+.learn-panel{flex:1;overflow-y:auto;padding:14px 16px;}
+.lp-section{margin-bottom:18px;}
+.lp-title{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--purple);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.lp-title::after{content:'';flex:1;height:1px;background:rgba(163,116,255,.2);}
+.insight-card{padding:10px 12px;background:rgba(163,116,255,.05);border:1px solid rgba(163,116,255,.12);border-radius:4px;margin-bottom:8px;}
+.insight-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px;}
+.insight-val{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--text-bright);}
+.insight-sub{font-size:11px;color:var(--text-dim);margin-top:3px;}
+.insight-change{font-family:'IBM Plex Mono',monospace;font-size:10px;margin-top:4px;}
+.insight-change.up{color:var(--green);}
+.insight-change.dn{color:var(--red);}
+.insight-change.same{color:var(--text-dim);}
+
+/* bucket table */
+.bucket-table{width:100%;border-collapse:collapse;}
+.bucket-table th{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;padding:4px 6px;text-align:left;border-bottom:1px solid var(--border);}
+.bucket-table td{font-family:'IBM Plex Mono',monospace;font-size:11px;padding:5px 6px;border-bottom:1px solid rgba(30,35,48,.4);}
+.bucket-table tr:last-child td{border-bottom:none;}
+.bwin{color:var(--green);}
+.blos{color:var(--red);}
+.bneu{color:var(--text-dim);}
+.best-row td{background:rgba(163,116,255,.06);}
+
+.conf-bar{height:4px;background:var(--border);border-radius:2px;margin-top:6px;overflow:hidden;}
+.conf-fill{height:100%;border-radius:2px;transition:width .6s ease;}
+
+/* Log */
+.log-panel{flex:0 0 170px;border-top:1px solid var(--border);display:flex;flex-direction:column;}
+.log-list{flex:1;overflow-y:auto;padding:3px 0;}
+.log-entry{padding:3px 16px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-dim);line-height:1.5;display:flex;gap:8px;}
+.log-entry .lt{color:#2e3548;min-width:58px;}
+.log-entry.log-trade{color:var(--accent);}
+.log-entry.log-signal{color:var(--warn);}
+.log-entry.log-exit{color:var(--accent2);}
+.log-entry.log-learn{color:var(--purple);}
+.log-entry.log-screen{color:#80aaff;}
+.log-entry.log-error{color:var(--danger);}
+
+/* Controls */
+.controls{padding:10px 16px;border-top:1px solid var(--border);display:flex;gap:7px;background:var(--surface);flex-shrink:0;}
+.bsm{flex:1;padding:7px 8px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.05em;border-radius:3px;border:1px solid;cursor:pointer;transition:opacity .2s;text-transform:uppercase;}
+.b-start{background:rgba(0,229,160,.1);color:var(--accent);border-color:rgba(0,229,160,.3);}
+.b-stop{background:rgba(255,64,96,.1);color:var(--danger);border-color:rgba(255,64,96,.3);}
+.b-neutral{background:var(--surface2);color:var(--text-dim);border-color:var(--border);}
+.b-learn{background:rgba(163,116,255,.1);color:var(--purple);border-color:rgba(163,116,255,.3);}
+.bsm:hover{opacity:.72;}
+.bsm:disabled{opacity:.3;cursor:not-allowed;}
+
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+.toast{position:fixed;bottom:18px;right:18px;padding:11px 16px;background:var(--surface);border:1px solid var(--danger);color:var(--danger);font-family:'IBM Plex Mono',monospace;font-size:12px;border-radius:4px;z-index:9999;animation:fadeUp .3s ease;max-width:360px;}
+.toast.ok{border-color:var(--accent);color:var(--accent);}
+.toast.pur{border-color:var(--purple);color:var(--purple);}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ SETUP ══════════════ -->
+<div id="setup-screen">
+  <header>
+    <div class="logo"><div class="logo-dot"></div>ORB ADAPTIVE TRADER<span class="logo-tag">v3 · LEARNING</span></div>
+    <div class="status-bar">
+      <span class="status-pill pill-paper">PAPER TRADING</span>
+      <span class="mtime" id="setup-clock">--:--:-- ET</span>
+    </div>
+  </header>
+  <div class="setup-panel">
+    <div class="setup-card">
+      <div class="setup-title">// CONFIGURE BOT</div>
+      <div class="setup-sub">Connect your free <a href="https://alpaca.markets" target="_blank">Alpaca Markets</a> paper account. Sign up → Paper Trading → API Keys. The bot loads your complete trade history on launch and immediately begins adapting its parameters.</div>
+
+      <div class="fr2">
+        <div class="fg"><label class="fl">API Key ID</label><input class="fi" id="api-key" placeholder="PKXXXXXXXXXXXXXXXX"/></div>
+        <div class="fg"><label class="fl">Secret Key</label><input class="fi" id="secret-key" type="password" placeholder="••••••••••••••••••••"/></div>
+      </div>
+
+      <div class="sdiv"><span>Starting Parameters (will auto-adjust)</span></div>
+      <div class="fr3">
+        <div class="fg"><label class="fl">ORB Period (min)</label><input class="fi" id="orb-period" value="30" type="number" min="5" max="60"/></div>
+        <div class="fg"><label class="fl">Position Size ($)</label><input class="fi" id="position-size" value="2000" type="number" min="100"/></div>
+        <div class="fg"><label class="fl">Max Positions</label><input class="fi" id="max-pos" value="4" type="number" min="1" max="10"/></div>
+      </div>
+      <div class="fr3">
+        <div class="fg"><label class="fl">Stop Loss (%)</label><input class="fi" id="stop-loss" value="0.5" type="number" step="0.1" min="0.1"/></div>
+        <div class="fg"><label class="fl">Take Profit (%)</label><input class="fi" id="take-profit" value="1.5" type="number" step="0.1" min="0.1"/></div>
+        <div class="fg"><label class="fl">Min Gap (%)</label><input class="fi" id="min-gap" value="1.0" type="number" step="0.1" min="0.1"/></div>
+      </div>
+      <div class="fr2">
+        <div class="fg"><label class="fl">Min Rel. Volume</label><input class="fi" id="min-rvol" value="2.0" type="number" step="0.1" min="0.5"/></div>
+        <div class="fg"><label class="fl">Max Candidates</label><input class="fi" id="max-cands" value="8" type="number" min="2" max="20"/></div>
+      </div>
+
+      <div class="sdiv"><span>Learning Engine</span></div>
+      <div class="learn-card" id="learn-preview">
+        <div class="learn-card-title">⬡ ADAPTIVE PARAMETER ENGINE</div>
+        <div class="learn-card-body">After launch, the bot will pull your complete Alpaca paper trading history and analyze every past trade to find which gap sizes, RVOL levels, and market conditions produced wins vs losses. Parameters automatically tighten or loosen each morning based on what's working. Confidence score reflects how statistically reliable the learned patterns are (requires ~30+ trades).</div>
+        <div class="learn-stat-row" id="learn-preview-stats">
+          <div class="learn-stat"><div class="learn-stat-val" id="lp-trades">--</div><div class="learn-stat-lbl">Past trades</div></div>
+          <div class="learn-stat"><div class="learn-stat-val" id="lp-wr">--</div><div class="learn-stat-lbl">Win rate</div></div>
+          <div class="learn-stat"><div class="learn-stat-val" id="lp-conf">--</div><div class="learn-stat-lbl">Confidence</div></div>
+          <div class="learn-stat"><div class="learn-stat-val" id="lp-adj">--</div><div class="learn-stat-lbl">Adjustments made</div></div>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="startBot()">▶ LAUNCH ADAPTIVE PAPER TRADER</button>
+      <div class="disclaimer">⚠ EDUCATIONAL SIMULATION ONLY — Paper trading via Alpaca sandbox. No real money. All trading involves risk. "Learning" means parameter optimization on simulated data — not a guarantee of future profits.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ SCREENER MODAL ══════════════ -->
+<div class="overlay" id="screen-overlay">
+  <div class="modal">
+    <div class="modal-title">// MORNING SCREENER</div>
+    <div class="modal-sub" id="screen-sub">Scanning for gap ≥ <span id="s-gap">--</span>% · rvol ≥ <span id="s-rvol">--</span>x · <span id="s-boost-note" style="color:var(--purple)"></span></div>
+    <div style="padding:8px 12px;background:rgba(255,176,32,.05);border:1px solid rgba(255,176,32,.15);border-radius:3px;margin-bottom:12px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--warn);line-height:1.6;">⚖ FDA COMPLIANCE FILTER ACTIVE — Pharma, biotech, medical devices, life sciences tools, tobacco &amp; healthcare insurers excluded per HHS/FDA conflict-of-interest rules (5 CFR §3401). Verify with your ethics office.</div>
+    <div class="prog-bar"><div class="prog-fill" id="screen-prog" style="width:0%"></div></div>
+    <div class="screen-status" id="screen-status">Initializing...</div>
+    <div class="screen-list" id="screen-list"></div>
+    <div class="modal-footer">
+      <button class="btn-accept" id="screen-accept" onclick="acceptScreen()" disabled>Use Candidates (0)</button>
+      <button class="btn-cancel" onclick="cancelScreen()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ DASHBOARD ══════════════ -->
+<div class="dashboard" id="dashboard">
+  <header>
+    <div class="logo"><div class="logo-dot"></div>ORB ADAPTIVE TRADER<span class="logo-tag">v3 · LEARNING</span></div>
+    <div class="status-bar">
+      <span class="status-pill pill-paper">PAPER TRADING</span>
+      <span class="status-pill" id="mkt-pill">--</span>
+      <span class="status-pill pill-learn" id="learn-pill">LEARNING</span>
+      <span class="mtime" id="dash-clock">--:--:-- ET</span>
+    </div>
+  </header>
+
+  <div class="top-metrics">
+    <div class="metric"><div class="metric-label">Portfolio</div><div class="metric-value" id="m-port">$--</div><div class="metric-sub">Paper</div></div>
+    <div class="metric"><div class="metric-label">Day P&L</div><div class="metric-value" id="m-pnl">$--</div><div class="metric-sub" id="m-pnl-pct">--</div></div>
+    <div class="metric"><div class="metric-label">Buying Power</div><div class="metric-value" id="m-bp">$--</div><div class="metric-sub">Available</div></div>
+    <div class="metric"><div class="metric-label">Today's Trades</div><div class="metric-value" id="m-trades">0</div><div class="metric-sub" id="m-wr">Win rate: --</div></div>
+    <div class="metric"><div class="metric-label">All-Time P&L</div><div class="metric-value" id="m-allpnl">$--</div><div class="metric-sub" id="m-allwr">-- trades</div></div>
+    <div class="metric"><div class="metric-label">Confidence</div><div class="metric-value pur" id="m-conf">--</div><div class="metric-sub" id="m-conf-sub">learning mode</div></div>
+    <div class="metric"><div class="metric-label">Open Pos.</div><div class="metric-value" id="m-openpos">0</div><div class="metric-sub">Active</div></div>
+  </div>
+
+  <div class="main-grid">
+    <!-- Col 1: Watchlist -->
+    <div class="col">
+      <div class="phase-bar">
+        <span class="phase-lbl">PHASE:</span>
+        <span class="phase-val" id="phase-txt">--</span>
+        <div class="phase-prog"><div class="phase-fill" id="phase-fill" style="width:0%"></div></div>
+        <span class="phase-lbl" id="phase-timer">--</span>
+      </div>
+      <div class="ph">
+        <span class="pt">WATCHLIST · SIGNALS</span>
+        <span class="pb" id="last-scan">--</span>
+      </div>
+      <div class="wtbl">
+        <div class="th">
+          <div class="thc">SYM</div><div class="thc">PRICE</div><div class="thc">GAP%</div>
+          <div class="thc">RVOL</div><div class="thc">ORB HI</div><div class="thc">ORB LO</div>
+          <div class="thc">SIGNAL</div>
+        </div>
+        <div id="wbody"><div style="padding:24px 16px;text-align:center;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:11px;">Screener running...</div></div>
+      </div>
+      <div class="log-panel">
+        <div class="ph"><span class="pt">LOG</span><span class="pb" id="log-ct">0 events</span></div>
+        <div class="log-list" id="log-list"></div>
+      </div>
+    </div>
+
+    <!-- Col 2: Positions -->
+    <div class="col">
+      <div class="ph"><span class="pt">OPEN POSITIONS</span><span class="pb" id="pos-ct">0 open</span></div>
+      <div class="pos-list" id="pos-list"><div class="pos-empty">No open positions.<br>Waiting for ORB signals...</div></div>
+      <div class="controls">
+        <button class="bsm b-start" id="btn-pause" onclick="togglePause()">⏸ PAUSE</button>
+        <button class="bsm b-neutral" onclick="closeAll()">✕ CLOSE ALL</button>
+        <button class="bsm b-learn" onclick="showLearnModal()">⬡ INSIGHTS</button>
+        <button class="bsm b-stop" onclick="stopBot()">■ STOP</button>
+      </div>
+    </div>
+
+    <!-- Col 3: Learning Engine -->
+    <div class="col">
+      <div class="ph"><span class="pt">LEARNING ENGINE</span><span class="pb pb-p" id="learn-status-badge">INITIALIZING</span></div>
+      <div class="learn-panel" id="learn-panel">
+        <div style="padding:20px 0;text-align:center;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:11px;">Loading trade history...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  ORB ADAPTIVE TRADER v3  —  Learning Engine
+//  Pulls full Alpaca trade history, analyzes patterns,
+//  auto-adjusts gap%, RVOL, stop/take-profit each session
+// ══════════════════════════════════════════════════════════
+
+const PAPER_URL = 'https://paper-api.alpaca.markets';
+const DATA_URL  = 'https://data.alpaca.markets';
+
+// ── FDA EMPLOYEE COMPLIANCE ───────────────────────────
+// Per HHS/FDA financial conflict-of-interest regulations (21 CFR Part 19,
+// 5 CFR Part 3401), FDA employees are prohibited from holding securities in
+// companies whose products are regulated by the FDA. This excludes:
+//   • Pharmaceuticals (drug manufacturers, specialty pharma)
+//   • Biotechnology (biologics, gene therapy, mRNA platforms)
+//   • Medical devices & diagnostics
+//   • Life sciences tools & laboratory equipment
+//   • Nutraceuticals / dietary supplement companies
+//   • Healthcare insurance companies with FDA-regulated product exposure
+// Broad-market index ETFs (SPY, QQQ, IWM) are generally permissible as
+// they are sufficiently diversified. Always verify with your ethics office.
+//
+// EXCLUDED (FDA-regulated): LLY, UNH, JNJ, MRK, ABBV, TMO, ABT, DHR,
+//   MRNA, REGN, VRTX, BNTX, BIIB, PG (consumer health division), PM
+//   (tobacco — FDA regulated), MO, ISRG, SYK, BSX, MDT, ZBH, BAX, BDX,
+//   IDXX, A, IQV, CTLT, HZNP, ALNY, INCY, SGEN, BMRN, EXAS, ILMN, etc.
+
+const FDA_EXCLUDED = new Set([
+  // Pharma — large cap
+  'LLY','MRK','ABBV','JNJ','PFE','BMY','AMGN','GILD','AZN','NVO','SNY',
+  'RHHBY','GSK','TAK','NVS','MRX','AGN','PRGO','ENDP','MYL','TEVA',
+  // Biotech
+  'MRNA','REGN','VRTX','BNTX','BIIB','ALNY','INCY','BMRN','EXAS','ILMN',
+  'SRPT','BLUE','EDIT','NTLA','CRSP','BEAM','RARE','FOLD','ACAD','SAGE',
+  'HZNP','SGEN','NKTR','ARWR','IONS','PTGX','RCUS','ARVN','KYMR','IMVT',
+  'DNLI','PRTA','XNCR','KRYS','CGEM','IRON','VERV','LOGC','NTHI',
+  // Medical devices & diagnostics
+  'ABT','MDT','BSX','ISRG','SYK','ZBH','BAX','BDX','EW','HOLX','DXCM',
+  'PODD','NVCR','INSP','SWAV','IRTC','TNDM','AXNX','NVST','HAEMONETICS',
+  'MMSI','ITGR','ICAD','NARI','ATEC','GKOS','AMED','LMAT','NOVT',
+  // Life sciences tools & lab equipment
+  'TMO','DHR','A','IQV','CTLT','IDXX','MTD','BRKR','NUAN','VEEV',
+  'CDNA','NTRA','OPDX','NSTG','PACB','FLGT','SDGR','EVIO',
+  // Healthcare insurance (significant FDA-regulated product exposure)
+  'UNH','CVS','CI','HUM','CNC','MOH','ELV','HCA',
+  // Tobacco (FDA regulated)
+  'PM','MO','BTI','TPB',
+  // Consumer health (FDA-regulated products)
+  'PG','CHD','COTY','ENIC',
+]);
+
+// Scan universe — FDA-compliant securities only
+// Technology, financials, energy, industrials, consumer discretionary (non-pharma),
+// communications, utilities, materials, broad ETFs
+const UNIVERSE = [
+  // Mega-cap tech
+  'AAPL','MSFT','NVDA','AMZN','META','GOOGL','GOOG','TSLA','AVGO','ORCL',
+  'CRM','ADBE','INTU','NOW','SNPS','CDNS','ANSS','TEAM','DDOG','ZS',
+  // Semiconductors (no FDA exposure)
+  'AMD','INTC','QCOM','TXN','AMAT','LRCX','KLAC','MRVL','ON','MCHP',
+  'SWKS','QRVO','CREE','WOLF','MPWR','ALGM','IOSP',
+  // Cybersecurity / enterprise software
+  'PANW','FTNT','CRWD','S','OKTA','CYBR','ZI','GTLB','HUBS','PCTY',
+  // Financials (banks, asset managers, exchanges)
+  'JPM','BAC','GS','MS','WFC','C','BLK','SCHW','AXP','COF','DFS',
+  'CME','ICE','NDAQ','CBOE','SPGI','MCO','MA','V','PYPL','SQ','COIN',
+  // Energy (oil & gas, renewables — not FDA regulated)
+  'XOM','CVX','COP','EOG','SLB','HAL','OXY','DVN','FANG','MPC','VLO',
+  'PSX','HES','APA','BKR','NEE','AES','CEG','PCG','EXC','D',
+  // Industrials
+  'HON','GE','CAT','DE','MMM','RTX','LMT','NOC','GD','BA','UPS','FDX',
+  'EMR','ROK','ITW','ETN','PH','IR','XYL','GNRC','CARR','OTIS',
+  // Consumer discretionary (non-pharma/health)
+  'HD','LOW','MCD','SBUX','NKE','LULU','TGT','TJX','ROST','BURL',
+  'F','GM','STLA','RIVN','LCID','DIS','CMCSA','NFLX','UBER','LYFT',
+  'ABNB','BKNG','EXPE','MAR','HLT','MGM','WYNN','LVS',
+  // Consumer staples (non-pharma)
+  'KO','PEP','COST','WMT','MDLZ','GIS','K','CPB','MKC','SJM','CAG',
+  // Communications & media
+  'T','VZ','TMUS','META','SNAP','PINS','MTCH',
+  // Materials & chemicals (industrial, not life-sci)
+  'LIN','APD','SHW','PPG','ECL','NEM','FCX','NUE','STLD','RS',
+  // REITs & utilities (no FDA exposure)
+  'AMT','PLD','EQIX','SPG','O','PSA','EXR','AVB','EQR',
+  // Broad ETFs (diversified — generally permissible)
+  'SPY','QQQ','IWM','DIA','XLK','XLF','XLE','XLI','XLY','XLB',
+]
+// Filter out any FDA-excluded symbols that may have been added
+.filter(s => !FDA_EXCLUDED.has(s));
+
+let CFG = {};           // live config (gets updated by learning)
+let BASE_CFG = {};      // user's initial config
+let botRunning = false;
+let botPaused  = false;
+let orbData    = {};
+let positions  = {};
+let tradeHistory = [];      // today's session trades
+let allTrades  = [];        // full history from Alpaca
+let learnState = {          // what the engine has learned
+  confidence: 0,            // 0-100
+  adjustments: 0,
+  bestGapBucket: null,
+  bestRvolBucket: null,
+  optimalStop: null,
+  optimalTarget: null,
+  winsByGap: {},            // { "1-2": {wins,total}, ... }
+  winsByRvol: {},
+  winsByHour: {},
+  insights: []
+};
+let scanInterval  = null;
+let clockInterval = null;
+let logCount = 0;
+let screenResults = [];
+
+// ── Alpaca helpers ────────────────────────────────────
+async function aGet(path) {
+  const r = await fetch(PAPER_URL + path, { headers: { 'APCA-API-KEY-ID': CFG.apiKey, 'APCA-API-SECRET-KEY': CFG.secretKey } });
+  if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+  return r.json();
+}
+async function aPost(path, body) {
+  const r = await fetch(PAPER_URL + path, {
+    method:'POST',
+    headers:{'APCA-API-KEY-ID':CFG.apiKey,'APCA-API-SECRET-KEY':CFG.secretKey,'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+  return r.json();
+}
+async function aDel(path) {
+  const r = await fetch(PAPER_URL + path, { method:'DELETE', headers:{'APCA-API-KEY-ID':CFG.apiKey,'APCA-API-SECRET-KEY':CFG.secretKey} });
+  if (!r.ok && r.status !== 204) throw new Error(`DEL ${r.status}`);
+}
+async function getSnaps(symbols) {
+  const r = await fetch(`${DATA_URL}/v2/stocks/snapshots?symbols=${encodeURIComponent(symbols.join(','))}&feed=iex`, {
+    headers:{'APCA-API-KEY-ID':CFG.apiKey,'APCA-API-SECRET-KEY':CFG.secretKey}
+  });
+  if (!r.ok) throw new Error(`Snap ${r.status}`);
+  return r.json();
+}
+async function getDailyBars(symbols, limit=31) {
+  const r = await fetch(`${DATA_URL}/v2/stocks/bars?symbols=${encodeURIComponent(symbols.join(','))}&timeframe=1Day&limit=${limit}&feed=iex`, {
+    headers:{'APCA-API-KEY-ID':CFG.apiKey,'APCA-API-SECRET-KEY':CFG.secretKey}
+  });
+  if (!r.ok) throw new Error(`DBar ${r.status}`);
+  return r.json();
+}
+async function getIntraday(symbol, tf, start, end) {
+  const p = new URLSearchParams({ symbols:symbol, timeframe:tf, start, end, limit:100, feed:'iex' });
+  const r = await fetch(`${DATA_URL}/v2/stocks/bars?${p}`, {
+    headers:{'APCA-API-KEY-ID':CFG.apiKey,'APCA-API-SECRET-KEY':CFG.secretKey}
+  });
+  if (!r.ok) throw new Error(`IBar ${r.status}`);
+  const d = await r.json();
+  return d.bars?.[symbol] || [];
+}
+
+// ── Full trade history from Alpaca ────────────────────
+async function fetchAllTradeHistory() {
+  // Pull closed orders (up to 500) as proxy for trade history
+  try {
+    const orders = await aGet('/v2/orders?status=closed&limit=500&direction=desc');
+    const filled = orders.filter(o => o.filled_qty > 0 && o.filled_avg_price);
+    // Pair buy+sell orders into round trips
+    const trips = pairOrders(filled);
+    addLog('learn', `Loaded ${trips.length} historical round-trip trades from Alpaca`);
+    return trips;
+  } catch(e) {
+    addLog('error', 'Could not load trade history: ' + e.message);
+    return [];
+  }
+}
+
+function pairOrders(orders) {
+  // Group by symbol, pair buys with subsequent sells (long) or vice versa
+  const bySymbol = {};
+  orders.forEach(o => {
+    if (!bySymbol[o.symbol]) bySymbol[o.symbol] = [];
+    bySymbol[o.symbol].push(o);
+  });
+  const trips = [];
+  for (const sym of Object.keys(bySymbol)) {
+    const ords = bySymbol[sym].sort((a,b) => new Date(a.filled_at) - new Date(b.filled_at));
+    let i = 0;
+    while (i < ords.length - 1) {
+      const entry = ords[i];
+      const exit  = ords[i+1];
+      if (!entry || !exit) { i++; continue; }
+      const entrySide = entry.side;
+      const exitSide  = exit.side;
+      // long: buy then sell; short: sell then buy
+      if ((entrySide==='buy' && exitSide==='sell') || (entrySide==='sell' && exitSide==='buy')) {
+        const entryPx = parseFloat(entry.filled_avg_price);
+        const exitPx  = parseFloat(exit.filled_avg_price);
+        const qty     = parseFloat(entry.filled_qty);
+        const pnl     = entrySide === 'buy' ? (exitPx - entryPx) * qty : (entryPx - exitPx) * qty;
+        const entryTime = new Date(entry.filled_at || entry.submitted_at);
+        const gap     = entry.meta?.gap || null;  // won't have this from history, we'll estimate
+        trips.push({ sym, entrySide, entryPx, exitPx, qty, pnl, win: pnl > 0, entryTime,
+          hour: entryTime.getHours(), gap, rvol: null });
+        i += 2;
+      } else { i++; }
+    }
+  }
+  return trips;
+}
+
+// ══ LEARNING ENGINE ══════════════════════════════════
+function analyzeAndLearn(trades) {
+  if (trades.length === 0) {
+    learnState.confidence = 0;
+    renderLearnPanel();
+    return;
+  }
+
+  const n = trades.length;
+  const wins = trades.filter(t => t.win).length;
+  const winRate = wins / n;
+  learnState.confidence = Math.min(100, Math.round((n / 50) * 100)); // 50 trades = full confidence
+
+  // ── Gap bucket analysis ──
+  // Bins: <1%, 1-2%, 2-3%, 3-5%, 5%+
+  const gapBins = { '<1':[], '1-2':[], '2-3':[], '3-5%':[], '5+':[] };
+  const rvolBins = { '<1x':[], '1-2x':[], '2-3x':[], '3-5x':[], '5x+':[] };
+  const hourBins = {};
+  const slBins   = {};
+  const tpBins   = {};
+
+  trades.forEach(t => {
+    // Gap buckets (use pnl as proxy when gap not stored)
+    if (t.gap !== null && t.gap !== undefined) {
+      const ag = Math.abs(t.gap);
+      const bin = ag < 1 ? '<1' : ag < 2 ? '1-2' : ag < 3 ? '2-3' : ag < 5 ? '3-5%' : '5+';
+      gapBins[bin].push(t);
+    }
+    if (t.rvol !== null && t.rvol !== undefined) {
+      const rv = t.rvol;
+      const bin = rv < 1 ? '<1x' : rv < 2 ? '1-2x' : rv < 3 ? '2-3x' : rv < 5 ? '3-5x' : '5x+';
+      rvolBins[bin].push(t);
+    }
+    // Hour analysis
+    const h = t.hour;
+    if (h) {
+      if (!hourBins[h]) hourBins[h] = [];
+      hourBins[h].push(t);
+    }
+    // P&L ratio analysis (exit / entry - 1)
+    if (t.entryPx && t.exitPx) {
+      const retPct = Math.abs((t.exitPx - t.entryPx) / t.entryPx * 100);
+      const rBin = retPct < 0.5 ? '<0.5' : retPct < 1 ? '0.5-1' : retPct < 2 ? '1-2' : retPct < 3 ? '2-3' : '3+';
+      if (!tpBins[rBin]) tpBins[rBin] = { wins:0, total:0 };
+      tpBins[rBin].total++;
+      if (t.win) tpBins[rBin].wins++;
+    }
+  });
+
+  // Summarize gap bins
+  learnState.winsByGap = {};
+  for (const [bin, ts] of Object.entries(gapBins)) {
+    if (ts.length > 0) learnState.winsByGap[bin] = { wins: ts.filter(t=>t.win).length, total: ts.length };
+  }
+
+  learnState.winsByRvol = {};
+  for (const [bin, ts] of Object.entries(rvolBins)) {
+    if (ts.length > 0) learnState.winsByRvol[bin] = { wins: ts.filter(t=>t.win).length, total: ts.length };
+  }
+
+  learnState.winsByHour = {};
+  for (const [h, ts] of Object.entries(hourBins)) {
+    learnState.winsByHour[h] = { wins: ts.filter(t=>t.win).length, total: ts.length };
+  }
+
+  learnState.winsByTP = tpBins;
+
+  // ── Derive best parameters ──
+  const bestGap = bestBucket(learnState.winsByGap, 3);
+  const bestRvol = bestBucket(learnState.winsByRvol, 3);
+  const bestHour = bestBucket(learnState.winsByHour, 2);
+
+  learnState.bestGapBucket  = bestGap;
+  learnState.bestRvolBucket = bestRvol;
+  learnState.bestHour       = bestHour;
+  learnState.overallWinRate = winRate;
+  learnState.totalTrades    = n;
+
+  // ── Build insights ──
+  const insights = [];
+  if (n < 10) {
+    insights.push({ label: 'STATUS', val: 'Learning Mode', sub: `Need ${10 - n} more trades for initial patterns`, type: 'neutral' });
+  } else {
+    insights.push({ label: 'OVERALL WIN RATE', val: (winRate*100).toFixed(0)+'%', sub: `Based on ${n} historical trades`, type: winRate > 0.5 ? 'pos' : 'neg' });
+  }
+
+  if (bestGap && n >= 10) insights.push({ label: 'BEST GAP RANGE', val: bestGap.key + '% gap', sub: `${bestGap.wr}% win rate (${bestGap.total} trades)`, type: 'pos' });
+  if (bestRvol && n >= 10) insights.push({ label: 'BEST RVOL RANGE', val: bestRvol.key, sub: `${bestRvol.wr}% win rate (${bestRvol.total} trades)`, type: 'pos' });
+  if (bestHour && n >= 15) insights.push({ label: 'BEST ENTRY HOUR', val: `${bestHour.key}:00–${bestHour.key}:59 ET`, sub: `${bestHour.wr}% win rate (${bestHour.total} trades)`, type: 'pos' });
+
+  learnState.insights = insights;
+
+  // ── Auto-adjust parameters if confidence >= 30 ──
+  if (learnState.confidence >= 30) {
+    applyLearning(bestGap, bestRvol, winRate, n);
+  }
+
+  renderLearnPanel();
+  updateSetupStats();
+}
+
+function bestBucket(bins, minN) {
+  let best = null;
+  for (const [key, {wins, total}] of Object.entries(bins)) {
+    if (total < minN) continue;
+    const wr = Math.round(wins/total*100);
+    if (!best || wr > best.wr) best = { key, wins, total, wr };
+  }
+  return best;
+}
+
+function applyLearning(bestGap, bestRvol, winRate, n) {
+  const prev = { gap: CFG.minGap, rvol: CFG.minRvol, stop: CFG.stopLoss, tp: CFG.takeProft };
+  let changed = false;
+
+  // Adjust min gap threshold based on best performing bucket
+  if (bestGap) {
+    const gapMap = { '<1': 0.5, '1-2': 1.0, '2-3': 2.0, '3-5%': 3.0, '5+': 5.0 };
+    const suggested = gapMap[bestGap.key] || CFG.minGap;
+    // Nudge toward suggested (weighted blend, not hard set)
+    const newGap = parseFloat(((CFG.minGap * 0.7) + (suggested * 0.3)).toFixed(1));
+    if (Math.abs(newGap - CFG.minGap) >= 0.1) { CFG.minGap = newGap; changed = true; }
+  }
+
+  // Adjust min rvol
+  if (bestRvol) {
+    const rvolMap = { '<1x': 0.5, '1-2x': 1.5, '2-3x': 2.0, '3-5x': 3.0, '5x+': 5.0 };
+    const suggested = rvolMap[bestRvol.key] || CFG.minRvol;
+    const newRvol = parseFloat(((CFG.minRvol * 0.7) + (suggested * 0.3)).toFixed(1));
+    if (Math.abs(newRvol - CFG.minRvol) >= 0.1) { CFG.minRvol = newRvol; changed = true; }
+  }
+
+  // Tighten stop loss if win rate is low, loosen if high
+  if (n >= 20) {
+    if (winRate < 0.4 && CFG.stopLoss > 0.3) {
+      CFG.stopLoss = Math.max(0.3, parseFloat((CFG.stopLoss - 0.05).toFixed(2)));
+      changed = true;
+    } else if (winRate > 0.6 && CFG.stopLoss < 1.0) {
+      CFG.stopLoss = Math.min(1.0, parseFloat((CFG.stopLoss + 0.05).toFixed(2)));
+      changed = true;
+    }
+    // Adjust take profit similarly
+    if (winRate > 0.55 && CFG.takeProft < 3.0) {
+      CFG.takeProft = Math.min(3.0, parseFloat((CFG.takeProft + 0.1).toFixed(2)));
+      changed = true;
+    } else if (winRate < 0.4 && CFG.takeProft > 0.8) {
+      CFG.takeProft = Math.max(0.8, parseFloat((CFG.takeProft - 0.1).toFixed(2)));
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    learnState.adjustments++;
+    const msg = `Params adjusted → gap≥${CFG.minGap}% rvol≥${CFG.minRvol}x SL ${CFG.stopLoss}% TP ${CFG.takeProft}%`;
+    addLog('learn', msg);
+    showToast('⬡ ' + msg, 'pur');
+    learnState.lastAdjust = { prev, next: { gap: CFG.minGap, rvol: CFG.minRvol, stop: CFG.stopLoss, tp: CFG.takeProft } };
+  }
+}
+
+function recordTrade(sym, side, entryPx, exitPx, qty, gap, rvol, entryTime) {
+  const pnl = side === 'long' ? (exitPx - entryPx) * qty : (entryPx - exitPx) * qty;
+  const t = { sym, side, entryPx, exitPx, qty, pnl, win: pnl > 0, gap, rvol,
+    entryTime: entryTime || new Date(), hour: (entryTime||new Date()).getHours() };
+  allTrades.push(t);
+  tradeHistory.push(t);
+  analyzeAndLearn(allTrades);
+  updateTradeCount();
+}
+
+// ── Render learning panel ─────────────────────────────
+function renderLearnPanel() {
+  const el = document.getElementById('learn-panel');
+  const ls = learnState;
+  const conf = ls.confidence;
+  const confColor = conf >= 70 ? 'var(--green)' : conf >= 30 ? 'var(--warn)' : 'var(--purple)';
+
+  let html = '';
+
+  // Confidence meter
+  html += `<div class="lp-section">
+    <div class="lp-title">CONFIDENCE</div>
+    <div class="insight-card">
+      <div class="insight-label">Learning Confidence</div>
+      <div class="insight-val" style="color:${confColor}">${conf}%</div>
+      <div class="insight-sub">${ls.totalTrades||0} trades analyzed · ${ls.adjustments||0} auto-adjustments</div>
+      <div class="conf-bar"><div class="conf-fill" style="width:${conf}%;background:${confColor}"></div></div>
+    </div>
+    ${conf < 30 ? `<div class="insight-card" style="border-color:rgba(255,176,32,.15)"><div class="insight-label" style="color:var(--warn)">STATUS</div><div class="insight-val" style="font-size:12px;color:var(--warn)">Need ${Math.max(0,30-(ls.totalTrades||0))} more trades for parameter adjustment</div></div>` : ''}
+  </div>`;
+
+  // Current parameters
+  html += `<div class="lp-section">
+    <div class="lp-title">ACTIVE PARAMETERS</div>
+    <div class="insight-card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><div class="insight-label">Min Gap</div><div class="insight-val">${CFG.minGap}%</div>${learnState.lastAdjust && learnState.lastAdjust.prev.gap !== CFG.minGap ? `<div class="insight-change up">← was ${learnState.lastAdjust.prev.gap}%</div>` : ''}</div>
+        <div><div class="insight-label">Min RVOL</div><div class="insight-val">${CFG.minRvol}x</div>${learnState.lastAdjust && learnState.lastAdjust.prev.rvol !== CFG.minRvol ? `<div class="insight-change up">← was ${learnState.lastAdjust.prev.rvol}x</div>` : ''}</div>
+        <div><div class="insight-label">Stop Loss</div><div class="insight-val">${CFG.stopLoss}%</div>${learnState.lastAdjust && learnState.lastAdjust.prev.stop !== CFG.stopLoss ? `<div class="insight-change up">← was ${learnState.lastAdjust.prev.stop}%</div>` : ''}</div>
+        <div><div class="insight-label">Take Profit</div><div class="insight-val">${CFG.takeProft}%</div>${learnState.lastAdjust && learnState.lastAdjust.prev.tp !== CFG.takeProft ? `<div class="insight-change up">← was ${learnState.lastAdjust.prev.tp}%</div>` : ''}</div>
+      </div>
+    </div>
+  </div>`;
+
+  // Insights
+  if (ls.insights && ls.insights.length > 0) {
+    html += `<div class="lp-section"><div class="lp-title">INSIGHTS</div>`;
+    ls.insights.forEach(ins => {
+      const c = ins.type === 'pos' ? 'var(--green)' : ins.type === 'neg' ? 'var(--red)' : 'var(--text-bright)';
+      html += `<div class="insight-card"><div class="insight-label">${ins.label}</div><div class="insight-val" style="color:${c}">${ins.val}</div><div class="insight-sub">${ins.sub}</div></div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Gap bucket table
+  if (Object.keys(ls.winsByGap).length > 0) {
+    html += `<div class="lp-section"><div class="lp-title">GAP % PERFORMANCE</div>
+    <table class="bucket-table"><thead><tr><th>Range</th><th>Trades</th><th>Win%</th><th>Avg P&L</th></tr></thead><tbody>`;
+    for (const [k, {wins, total}] of Object.entries(ls.winsByGap)) {
+      const wr = Math.round(wins/total*100);
+      const isBest = ls.bestGapBucket?.key === k;
+      const cls = isBest ? 'best-row' : '';
+      const wcls = wr >= 55 ? 'bwin' : wr <= 40 ? 'blos' : 'bneu';
+      html += `<tr class="${cls}"><td>${isBest?'★ ':''}<span style="color:var(--text-bright)">${k}%</span></td><td class="bneu">${total}</td><td class="${wcls}">${wr}%</td><td class="${wcls}">${wr>=50?'+':''}</td></tr>`;
+    }
+    html += `</tbody></table></div>`;
+  }
+
+  // RVOL bucket table
+  if (Object.keys(ls.winsByRvol).length > 0) {
+    html += `<div class="lp-section"><div class="lp-title">REL. VOLUME PERFORMANCE</div>
+    <table class="bucket-table"><thead><tr><th>RVOL</th><th>Trades</th><th>Win%</th></tr></thead><tbody>`;
+    for (const [k, {wins, total}] of Object.entries(ls.winsByRvol)) {
+      const wr = Math.round(wins/total*100);
+      const isBest = ls.bestRvolBucket?.key === k;
+      const cls = isBest ? 'best-row' : '';
+      const wcls = wr >= 55 ? 'bwin' : wr <= 40 ? 'blos' : 'bneu';
+      html += `<tr class="${cls}"><td>${isBest?'★ ':''}<span style="color:var(--text-bright)">${k}</span></td><td class="bneu">${total}</td><td class="${wcls}">${wr}%</td></tr>`;
+    }
+    html += `</tbody></table></div>`;
+  }
+
+  // Hour performance
+  if (Object.keys(ls.winsByHour).length > 2) {
+    html += `<div class="lp-section"><div class="lp-title">ENTRY HOUR PERFORMANCE</div>
+    <table class="bucket-table"><thead><tr><th>Hour ET</th><th>Trades</th><th>Win%</th></tr></thead><tbody>`;
+    const sortedHours = Object.entries(ls.winsByHour).sort((a,b)=>parseInt(a[0])-parseInt(b[0]));
+    sortedHours.forEach(([h,{wins,total}]) => {
+      const wr = Math.round(wins/total*100);
+      const isBest = ls.bestHour?.key === h;
+      const cls = isBest ? 'best-row' : '';
+      const wcls = wr >= 55 ? 'bwin' : wr <= 40 ? 'blos' : 'bneu';
+      html += `<tr class="${cls}"><td>${isBest?'★ ':''}<span style="color:var(--text-bright)">${h}:00–${h}:59</span></td><td class="bneu">${total}</td><td class="${wcls}">${wr}%</td></tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+
+  if (!html.includes('lp-section') || ls.totalTrades === 0) {
+    html = `<div style="padding:30px 0;text-align:center;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.8;">No historical trades found.<br>The engine will start learning<br>as trades are placed and closed.</div>`;
+  }
+
+  el.innerHTML = html;
+
+  // Update badge
+  const badge = document.getElementById('learn-status-badge');
+  if (badge) {
+    if (conf === 0) { badge.textContent = 'NO DATA'; badge.className = 'pb pb-p'; }
+    else if (conf < 30) { badge.textContent = `${conf}% CONF`; badge.className = 'pb pb-p'; }
+    else if (conf < 70) { badge.textContent = `${conf}% CONF · ADAPTING`; badge.className = 'pb pb-p'; }
+    else { badge.textContent = `${conf}% CONF · OPTIMIZED`; badge.className = 'pb pb-a'; }
+  }
+
+  // Update header pill
+  const pill = document.getElementById('learn-pill');
+  if (pill) pill.textContent = conf >= 30 ? `⬡ ADAPTING · ${conf}%` : `⬡ LEARNING · ${conf}%`;
+}
+
+function updateSetupStats() {
+  document.getElementById('lp-trades').textContent = learnState.totalTrades || 0;
+  const wr = learnState.overallWinRate;
+  document.getElementById('lp-wr').textContent = wr ? Math.round(wr*100)+'%' : '--';
+  document.getElementById('lp-conf').textContent = learnState.confidence + '%';
+  document.getElementById('lp-adj').textContent  = learnState.adjustments || 0;
+}
+
+// ── Screener ─────────────────────────────────────────
+async function runScreener() {
+  document.getElementById('s-gap').textContent  = CFG.minGap;
+  document.getElementById('s-rvol').textContent = CFG.minRvol;
+  const boostNote = learnState.confidence >= 30 ? `AI-tuned thresholds (${learnState.adjustments} adjustments)` : '';
+  document.getElementById('s-boost-note').textContent = boostNote;
+  document.getElementById('screen-overlay').classList.add('on');
+  document.getElementById('screen-list').innerHTML = '';
+  document.getElementById('screen-accept').disabled = true;
+  document.getElementById('screen-accept').textContent = 'Use Candidates (0)';
+  screenResults = [];
+
+  const total = UNIVERSE.length;
+  let scanned = 0;
+  const passed = [];
+  const chunkSize = 50;
+  const chunks = [];
+  for (let i = 0; i < UNIVERSE.length; i += chunkSize) chunks.push(UNIVERSE.slice(i, i + chunkSize));
+
+  // avg volume map
+  const avgVolMap = {};
+  try {
+    for (const ch of chunks) {
+      const d = await getDailyBars(ch, 31);
+      for (const sym of ch) {
+        const bars = d.bars?.[sym] || [];
+        if (bars.length >= 2) avgVolMap[sym] = bars.slice(0,-1).reduce((s,b)=>s+b.v,0) / (bars.length-1);
+      }
+      await delay(150);
+    }
+  } catch(e) {}
+
+  const et = getET();
+  const minsSinceOpen = Math.max(1, minsFromMN(et) - (9*60+30));
+
+  for (const ch of chunks) {
+    try {
+      const snaps = await getSnaps(ch);
+      for (const sym of ch) {
+        const snap = snaps[sym];
+        if (!snap || FDA_EXCLUDED.has(sym)) { scanned++; continue; }
+        const prevC = snap.prevDailyBar?.c;
+        const dayB  = snap.dailyBar;
+        if (!prevC || !dayB) { scanned++; continue; }
+        const openP = dayB.o || prevC;
+        const gap   = ((openP - prevC) / prevC) * 100;
+        const aGap  = Math.abs(gap);
+        let rvol = null;
+        const avg = avgVolMap[sym];
+        if (avg && avg > 0) {
+          const paced = (dayB.v||0) * (390 / minsSinceOpen);
+          rvol = paced / avg;
+        }
+
+        const gapOk  = aGap >= CFG.minGap;
+        const rvolOk = rvol ? rvol >= CFG.minRvol : false;
+        const ok     = gapOk && rvolOk;
+
+        // Show in list
+        const div = document.createElement('div');
+        div.className = 'sr-item';
+        // highlight AI-boosted candidates
+        const aiBoost = learnState.confidence >= 30 && learnState.bestGapBucket && isInBestBucket(aGap, learnState.bestGapBucket.key);
+        div.innerHTML = `
+          <span class="sr-sym">${sym}</span>
+          <div class="sr-tags">
+            <span class="sr-tag ${gapOk ? (gap>0?'t-gpos':'t-gneg') : 't-fail'}">${gap>=0?'+':''}${gap.toFixed(1)}%</span>
+            <span class="sr-tag ${rvolOk ? 't-vol' : 't-fail'}">${rvol ? rvol.toFixed(1)+'x' : 'no vol'}</span>
+            ${ok ? '<span class="sr-tag t-pass">✓ PASS</span>' : ''}
+            ${aiBoost && ok ? '<span class="sr-tag t-boost">⬡ AI BOOST</span>' : ''}
+          </div>`;
+        document.getElementById('screen-list').appendChild(div);
+
+        if (ok) {
+          passed.push({ sym, gap, rvol: rvol||0 });
+          screenResults = passed.slice(0, CFG.maxCands);
+          document.getElementById('screen-accept').textContent = `Use Candidates (${screenResults.length})`;
+          document.getElementById('screen-accept').disabled = false;
+        }
+        scanned++;
+      }
+      const pct = Math.round(scanned/total*100);
+      document.getElementById('screen-prog').style.width = pct+'%';
+      document.getElementById('screen-status').textContent = `Scanned ${scanned}/${total} · ${passed.length} passing`;
+      await delay(180);
+    } catch(e) {
+      scanned += ch.length;
+      addLog('error', 'Screener batch error: ' + e.message);
+    }
+  }
+
+  document.getElementById('screen-prog').style.width = '100%';
+  if (passed.length === 0) {
+    document.getElementById('screen-list').innerHTML = '<div class="screen-empty">No stocks passed today.<br>Try lowering gap% or RVOL thresholds.<br>Learning engine may auto-adjust tomorrow.</div>';
+  }
+  document.getElementById('screen-status').textContent = `Complete · ${passed.length} found · using top ${screenResults.length}`;
+}
+
+function isInBestBucket(gap, bucket) {
+  const m = { '<1': g => g < 1, '1-2': g => g >= 1 && g < 2, '2-3': g => g >= 2 && g < 3, '3-5%': g => g >= 3 && g < 5, '5+': g => g >= 5 };
+  return m[bucket] ? m[bucket](gap) : false;
+}
+
+function acceptScreen() {
+  CFG.watchlist = screenResults.map(r => r.sym);
+  // Store gap/rvol from screen for later learning enrichment
+  CFG.screenMeta = {};
+  screenResults.forEach(r => { CFG.screenMeta[r.sym] = { gap: r.gap, rvol: r.rvol }; });
+  document.getElementById('screen-overlay').classList.remove('on');
+  document.getElementById('m-openpos').textContent = '0';
+  addLog('screen', `Screener → ${CFG.watchlist.length} candidates: ${CFG.watchlist.join(', ')}`);
+  renderWatchlistPlaceholder();
+}
+
+function cancelScreen() {
+  document.getElementById('screen-overlay').classList.remove('on');
+  if (!CFG.watchlist?.length) CFG.watchlist = ['SPY','QQQ','AAPL','TSLA','NVDA','AMD','MSFT'];
+}
+
+function renderWatchlistPlaceholder() {
+  if (!CFG.watchlist?.length) return;
+  document.getElementById('wbody').innerHTML = CFG.watchlist.map(s =>
+    `<div class="tr sn"><div class="sym">${s}</div><div class="px">--</div><div class="chg">--</div><div class="rv">--</div><div class="px">--</div><div class="px">--</div><div><span class="sb si-w">WAIT</span></div></div>`
+  ).join('');
+}
+
+// ── ORB / Market ─────────────────────────────────────
+function getET() { return new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'})); }
+function minsFromMN(et) { return et.getHours()*60+et.getMinutes(); }
+function marketPhase(et) {
+  const m = minsFromMN(et), d = et.getDay();
+  const open = 9*60+30, orbEnd = open+CFG.orbPeriod, close = 16*60, wind = close-15;
+  if (d===0||d===6) return {phase:'WEEKEND',pct:0};
+  if (m < open)    return {phase:'PRE-MARKET',pct:0};
+  if (m < orbEnd)  return {phase:`FORMING ORB (${orbEnd-m}m left)`,pct:Math.round((m-open)/CFG.orbPeriod*100)};
+  if (m < wind)    return {phase:'TRADING',pct:Math.round((m-orbEnd)/(wind-orbEnd)*100)};
+  if (m < close)   return {phase:'WIND-DOWN',pct:100};
+  return {phase:'MARKET CLOSED',pct:0};
+}
+function canTrade(et) {
+  const m = minsFromMN(et), d = et.getDay();
+  return m >= 9*60+30+CFG.orbPeriod && m < 15*60+45 && d!==0 && d!==6;
+}
+function isOrbPeriod(et) {
+  const m = minsFromMN(et);
+  return m >= 9*60+30 && m < 9*60+30+CFG.orbPeriod;
+}
+async function calcORB(sym) {
+  try {
+    const et = getET();
+    const today = et.toISOString().split('T')[0];
+    const start = `${today}T09:30:00-04:00`;
+    const end   = new Date(et.getFullYear(),et.getMonth(),et.getDate(),9,30+CFG.orbPeriod).toISOString();
+    const bars  = await getIntraday(sym,'5Min',start,end);
+    if (!bars.length) return null;
+    return { high: Math.max(...bars.map(b=>b.h)), low: Math.min(...bars.map(b=>b.l)) };
+  } catch(e) { return null; }
+}
+function calcShares(px) { return Math.max(1,Math.floor(CFG.positionSize/px)); }
+async function placeOrder(sym, qty, side) {
+  return aPost('/v2/orders',{symbol:sym,qty,side,type:'market',time_in_force:'day'});
+}
+
+// ── Scan loop ─────────────────────────────────────────
+async function scanLoop() {
+  if (!botRunning || botPaused || !CFG.watchlist?.length) return;
+  const et = getET();
+  const {phase,pct} = marketPhase(et);
+  document.getElementById('phase-txt').textContent = phase;
+  document.getElementById('phase-fill').style.width = pct+'%';
+  document.getElementById('phase-timer').textContent = et.toLocaleTimeString('en-US',{hour12:false});
+
+  // Account
+  try {
+    const acct = await aGet('/v2/account');
+    const eq = parseFloat(acct.equity), lastEq = parseFloat(acct.last_equity);
+    const pnl = eq - lastEq, bp = parseFloat(acct.buying_power);
+    const pEl = document.getElementById('m-pnl');
+    document.getElementById('m-port').textContent = '$'+eq.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    pEl.textContent = (pnl>=0?'+$':'-$')+Math.abs(pnl).toFixed(2);
+    pEl.className   = 'metric-value '+(pnl>=0?'pos':'neg');
+    document.getElementById('m-pnl-pct').textContent = (pnl>=0?'+':'')+((pnl/lastEq)*100).toFixed(2)+'%';
+    document.getElementById('m-bp').textContent = '$'+bp.toLocaleString('en-US',{maximumFractionDigits:0});
+    // all-time P&L from history
+    const atPnl = allTrades.reduce((s,t)=>s+t.pnl,0);
+    const atEl  = document.getElementById('m-allpnl');
+    atEl.textContent = (atPnl>=0?'+$':'-$')+Math.abs(atPnl).toFixed(0);
+    atEl.className   = 'metric-value '+(atPnl>=0?'pos':'neg');
+    document.getElementById('m-allwr').textContent = allTrades.length+' trades';
+  } catch(e) { addLog('error','Account: '+e.message); }
+
+  // Live positions
+  try {
+    const live = await aGet('/v2/positions');
+    const lm = {};
+    live.forEach(p=>{ lm[p.symbol]=p; });
+    for (const s of Object.keys(positions)) {
+      if (!lm[s]) { addLog('exit',`${s} closed externally`); delete positions[s]; }
+    }
+    document.getElementById('m-openpos').textContent = live.length;
+    document.getElementById('pos-ct').textContent    = live.length+' open';
+    renderPositions(live);
+  } catch(e) {}
+
+  // Confidence metric
+  document.getElementById('m-conf').textContent = learnState.confidence+'%';
+  document.getElementById('m-conf-sub').textContent = learnState.confidence < 30 ? 'learning mode' : learnState.confidence < 70 ? 'adapting' : 'optimized';
+
+  // Per-symbol scan
+  let snaps = {};
+  try { snaps = await getSnaps(CFG.watchlist); } catch(e) {}
+
+  let rows = '';
+  for (const sym of CFG.watchlist) {
+    const snap = snaps[sym];
+    let price='--', gap=0, rvol='--';
+    let orbH='--', orbL='--';
+    let sig='WAIT', sc='si-w', rc='sn';
+
+    if (snap) {
+      const mid = snap.latestQuote ? (snap.latestQuote.ap+snap.latestQuote.bp)/2 : null;
+      const last = snap.latestTrade?.p || mid;
+      if (last) price = last.toFixed(2);
+      const prevC = snap.prevDailyBar?.c, openP = snap.dailyBar?.o;
+      if (prevC && openP) gap = ((openP-prevC)/prevC*100);
+      const meta = CFG.screenMeta?.[sym];
+      if (meta?.rvol) rvol = meta.rvol.toFixed(1)+'x';
+    }
+
+    if (!orbData[sym] && canTrade(et)) {
+      const orb = await calcORB(sym);
+      if (orb) { orbData[sym]=orb; addLog('signal',`${sym} ORB H=$${orb.high.toFixed(2)} L=$${orb.low.toFixed(2)}`); }
+    }
+
+    if (orbData[sym]) {
+      orbH = orbData[sym].high.toFixed(2);
+      orbL = orbData[sym].low.toFixed(2);
+      const px = parseFloat(price);
+      if (!isNaN(px)) {
+        if (px > orbData[sym].high*1.001)  { sig='▲ LONG';  sc='si-l'; rc='sl'; }
+        else if (px < orbData[sym].low*0.999) { sig='▼ SHORT'; sc='si-s'; rc='ss'; }
+      }
+    } else if (isOrbPeriod(et)) { sig='FORMING'; sc='si-o'; }
+
+    // Trade execution — hard block on FDA-excluded securities
+    if (FDA_EXCLUDED.has(sym)) {
+      rows += `<div class="tr sn"><div class="sym" style="color:var(--warn)">${sym}</div><div class="px" style="color:var(--text-dim);font-size:10px;grid-column:2/8">⚖ FDA EXCLUDED</div></div>`;
+      continue;
+    }
+    const openCount = Object.keys(positions).length;
+    if (canTrade(et) && !positions[sym] && openCount < CFG.maxPos && botRunning && !botPaused) {
+      const px = parseFloat(price);
+      if (!isNaN(px) && (sig==='▲ LONG'||sig==='▼ SHORT')) {
+        const side = sig==='▲ LONG'?'buy':'sell';
+        try {
+          const qty = calcShares(px);
+          await placeOrder(sym,qty,side);
+          const stop   = side==='buy'?px*(1-CFG.stopLoss/100):px*(1+CFG.stopLoss/100);
+          const target = side==='buy'?px*(1+CFG.takeProft/100):px*(1-CFG.takeProft/100);
+          const meta   = CFG.screenMeta?.[sym];
+          positions[sym] = { side:side==='buy'?'long':'short', entry:px, qty, stop, target,
+            gap:meta?.gap, rvol:meta?.rvol, entryTime:new Date() };
+          addLog('trade',`${side==='buy'?'BUY':'SHORT'} ${qty} ${sym} @ $${px.toFixed(2)} SL $${stop.toFixed(2)} TP $${target.toFixed(2)}`);
+        } catch(e) { addLog('error',`Order ${sym}: `+e.message); }
+      }
+    }
+
+    // Stop/target
+    if (positions[sym]) {
+      const px=parseFloat(price), p=positions[sym];
+      let reason=null;
+      if (p.side==='long'  && px<=p.stop)   reason='STOP LOSS';
+      if (p.side==='long'  && px>=p.target)  reason='TAKE PROFIT';
+      if (p.side==='short' && px>=p.stop)    reason='STOP LOSS';
+      if (p.side==='short' && px<=p.target)  reason='TAKE PROFIT';
+      if (reason) {
+        try {
+          await aDel(`/v2/positions/${sym}`);
+          const pnl=(p.side==='long')?(px-p.entry)*p.qty:(p.entry-px)*p.qty;
+          addLog('exit',`${reason}: ${sym} @ $${px.toFixed(2)} P&L ${pnl>=0?'+':''}$${pnl.toFixed(2)}`);
+          // Record for learning with enriched metadata
+          recordTrade(sym, p.side, p.entry, px, p.qty, p.gap, p.rvol, p.entryTime);
+          delete positions[sym];
+        } catch(e) { addLog('error',`Close ${sym}: `+e.message); }
+      }
+    }
+
+    const gc = gap>=0?'pos':'neg';
+    const rh = typeof rvol==='string' && parseFloat(rvol)>=CFG.minRvol;
+    rows += `<div class="tr ${rc}">
+      <div class="sym">${sym}</div>
+      <div class="px">${price!=='--'?'$'+price:'--'}</div>
+      <div class="chg ${gc}">${gap>=0?'+':''}${gap.toFixed(1)}%</div>
+      <div class="rv ${rh?'hot':''}">${rvol}</div>
+      <div class="px">${orbH!=='--'?'$'+orbH:'--'}</div>
+      <div class="px">${orbL!=='--'?'$'+orbL:'--'}</div>
+      <div><span class="sb ${sc}">${sig}</span></div>
+    </div>`;
+  }
+  document.getElementById('wbody').innerHTML = rows || '<div style="padding:20px;text-align:center;color:var(--text-dim);font-family:IBM Plex Mono,monospace;font-size:11px;">No watchlist.</div>';
+  document.getElementById('last-scan').textContent = 'Scan: '+et.toLocaleTimeString('en-US',{hour12:false});
+}
+
+// ── Render positions ──────────────────────────────────
+function renderPositions(live) {
+  const el = document.getElementById('pos-list');
+  if (!live.length) { el.innerHTML='<div class="pos-empty">No open positions.<br>Waiting for ORB signals...</div>'; return; }
+  el.innerHTML = live.map(p => {
+    const pnl = parseFloat(p.unrealized_pl);
+    const sc  = p.side==='long'?'psl':'pss';
+    return `<div class="pos-card">
+      <div class="pos-top"><span class="pos-sym">${p.symbol}</span><span class="pos-side ${sc}">${p.side.toUpperCase()}</span></div>
+      <div class="pos-dets">
+        <div><div class="pdl">QTY</div><div class="pdv">${p.qty}</div></div>
+        <div><div class="pdl">ENTRY</div><div class="pdv">$${parseFloat(p.avg_entry_price).toFixed(2)}</div></div>
+        <div><div class="pdl">LAST</div><div class="pdv">$${parseFloat(p.current_price).toFixed(2)}</div></div>
+      </div>
+      <div class="pnl-row"><span class="pnl-lbl">UNREALIZED P&L</span><span class="pnl-val ${pnl>=0?'pos':'neg'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</span></div>
+    </div>`;
+  }).join('');
+}
+
+// ── Log / utils ───────────────────────────────────────
+function addLog(type, msg) {
+  const time = getET().toLocaleTimeString('en-US',{hour12:false});
+  logCount++;
+  const el = document.getElementById('log-list');
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = `log-entry log-${type}`;
+  d.innerHTML = `<span class="lt">${time}</span><span>${msg}</span>`;
+  el.insertBefore(d, el.firstChild);
+  if (el.children.length > 400) el.removeChild(el.lastChild);
+  document.getElementById('log-ct').textContent = logCount+' events';
+}
+
+function updateTradeCount() {
+  const today = tradeHistory;
+  document.getElementById('m-trades').textContent = today.length;
+  const wins = today.filter(t=>t.win).length;
+  document.getElementById('m-wr').textContent = today.length ? `Win rate: ${Math.round(wins/today.length*100)}%` : 'Win rate: --';
+}
+
+function updateClock() {
+  const t = getET().toLocaleTimeString('en-US',{hour12:false})+' ET';
+  ['setup-clock','dash-clock'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=t;});
+  const {phase} = marketPhase(getET());
+  const pill = document.getElementById('mkt-pill');
+  if (pill) {
+    if (phase==='TRADING'){pill.textContent='MARKET OPEN';pill.className='status-pill pill-live';}
+    else if (phase.includes('FORMING')){pill.textContent='FORMING ORB';pill.className='status-pill pill-warn';}
+    else{pill.textContent=phase;pill.className='status-pill pill-closed';}
+  }
+}
+
+function delay(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+// ── Controls ──────────────────────────────────────────
+function togglePause() {
+  botPaused = !botPaused;
+  document.getElementById('btn-pause').textContent = botPaused ? '▶ RESUME' : '⏸ PAUSE';
+  addLog('', botPaused ? 'Paused' : 'Resumed');
+}
+async function closeAll() {
+  try { await aDel('/v2/positions'); positions={}; addLog('exit','All positions closed'); } catch(e) { showToast('Close all failed: '+e.message); }
+}
+function stopBot() {
+  botRunning=false; clearInterval(scanInterval); clearInterval(clockInterval);
+  addLog('','Bot stopped');
+  setTimeout(()=>{ document.getElementById('dashboard').style.display='none'; document.getElementById('setup-screen').style.display='block'; },1000);
+}
+function showLearnModal() {
+  renderLearnPanel(); showToast('⬡ Learning panel updated', 'pur');
+}
+
+function showToast(msg, type='') {
+  const t = document.createElement('div');
+  t.className = 'toast' + (type==='pur'?' pur':type==='ok'?' ok':'');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 4500);
+}
+
+// ── Start ─────────────────────────────────────────────
+async function startBot() {
+  const apiKey    = document.getElementById('api-key').value.trim();
+  const secretKey = document.getElementById('secret-key').value.trim();
+  if (!apiKey || !secretKey) { showToast('Enter Alpaca API credentials.'); return; }
+
+  CFG = {
+    apiKey, secretKey,
+    orbPeriod:   parseInt(document.getElementById('orb-period').value),
+    positionSize:parseFloat(document.getElementById('position-size').value),
+    maxPos:      parseInt(document.getElementById('max-pos').value),
+    stopLoss:    parseFloat(document.getElementById('stop-loss').value),
+    takeProft:   parseFloat(document.getElementById('take-profit').value),
+    minGap:      parseFloat(document.getElementById('min-gap').value),
+    minRvol:     parseFloat(document.getElementById('min-rvol').value),
+    maxCands:    parseInt(document.getElementById('max-cands').value),
+    watchlist:   [],
+    screenMeta:  {}
+  };
+  BASE_CFG = {...CFG};
+
+  try {
+    const acct = await aGet('/v2/account');
+    if (acct.status !== 'ACTIVE') throw new Error('Account not active');
+  } catch(e) { showToast('Alpaca connection failed: '+e.message); return; }
+
+  botRunning=true; botPaused=false;
+  orbData={}; positions={}; tradeHistory={}=[]; logCount=0;
+
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  clockInterval = setInterval(updateClock,1000);
+  updateClock();
+
+  addLog('','Bot started · Loading trade history...');
+
+  // 1. Load history + learn
+  allTrades = await fetchAllTradeHistory();
+  analyzeAndLearn(allTrades);
+  updateSetupStats();
+
+  if (allTrades.length > 0)
+    addLog('learn', `History loaded · Confidence: ${learnState.confidence}% · ${learnState.adjustments} param adjustments made`);
+  else
+    addLog('learn', 'No prior history found · Starting fresh · Will learn as trades close');
+
+  // 2. Run screener (using potentially adapted params)
+  addLog('screen', `Running screener · gap≥${CFG.minGap}% rvol≥${CFG.minRvol}x`);
+  await runScreener();
+
+  // 3. Start scan loop
+  scanLoop();
+  scanInterval = setInterval(scanLoop, 30000);
+}
+
+setInterval(updateClock,1000); updateClock();
+</script>
+</body>
+</html>
